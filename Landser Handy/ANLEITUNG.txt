@@ -1,0 +1,11 @@
+LANDSER - PRIVATE HANDY MUSIKBIBLIOTHEK
+
+1. Landser.html auf dem Handy im Browser oeffnen.
+2. Musik hinzufuegen. Songnamen und eingebettete MP3-Cover werden angezeigt.
+3. Ueber Sicherung kannst du Songs, Playlists, Favoriten und Profil exportieren.
+4. Ueber Sicherung laden kannst du diese Datei wiederherstellen.
+
+Wichtig: Lokaler HTML-Speicher ist je nach Handy-Browser eingeschraenkt.
+Die Sicherung ist eine JSON-Datei mit deiner Musik und kann gross werden.
+Browserdaten nicht loeschen, ohne vorher eine Sicherung anzulegen.
+Eine native APK oder iOS-App ist dies nicht.
