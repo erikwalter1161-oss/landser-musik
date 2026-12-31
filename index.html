@@ -168,3 +168,41 @@ if(ready()){client.auth.onAuthStateChange(()=>{account();});account();}
 </script>
 </body>
 </html>
+<!-- Installationsbutton -->
+<button id="installButton" style="
+  display:none;
+  position:fixed;
+  bottom:20px;
+  left:50%;
+  transform:translateX(-50%);
+  padding:14px 24px;
+  background:#16a34a;
+  color:white;
+  border:0;
+  border-radius:12px;
+  font-size:16px;
+  font-weight:bold;
+  z-index:9999;
+">
+  App installieren
+</button>
+
+<script>
+let deferredPrompt;
+const installButton = document.getElementById("installButton");
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredPrompt = event;
+  installButton.style.display = "block";
+});
+
+installButton.addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  installButton.style.display = "none";
+});
+</script>
