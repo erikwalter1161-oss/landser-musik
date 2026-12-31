@@ -1,0 +1,170 @@
+
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07191f">
+<title>Landser Musik</title>
+<style>
+:root{--bg:#07191f;--panel:#102d35;--panel2:#173b44;--accent:#27ddd3;--text:#efffff;--muted:#a9c5c8;--line:#ffffff20}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#12343d 0,#07191f 55%);color:var(--text);font:15px system-ui,Arial,sans-serif;min-height:100vh}
+button,input,select{font:inherit}button{border:0;border-radius:12px;padding:11px 15px;background:var(--accent);color:#062126;font-weight:750;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+.shell{max-width:980px;margin:auto;padding:18px 15px 190px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand{font:900 30px Georgia,serif;color:var(--accent);text-shadow:0 0 18px #27ddd366;letter-spacing:-.7px}
+.top{display:flex;align-items:center;gap:9px}.user{font-size:13px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hero,.panel{background:linear-gradient(145deg,#153b44,#0c252c);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 14px 40px #0003}
+.hero{margin-bottom:15px}.hero h1{font-size:25px;margin:0 0 5px}.muted{color:var(--muted)}
+.actions,.tabs,.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.secondary{background:#234c55;color:var(--text)}.danger{background:#783b43;color:white}
+.tabs{margin:16px 0 10px}.tab{background:#173942;color:var(--text)}.tab.active{background:var(--accent);color:#062126}
+#search{width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:#0b252c;color:white;margin:5px 0 12px}
+.song{display:flex;align-items:center;gap:12px;padding:12px 6px;border-bottom:1px solid var(--line)}.cover{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;background:#1a4650;color:var(--accent);font-size:25px;flex:none}
+.songname{min-width:0;flex:1;overflow-wrap:anywhere}.songname small{display:block;color:var(--muted);margin-top:3px}.song button{padding:8px 11px}
+.empty{text-align:center;padding:35px 12px;color:var(--muted)}
+.player{position:fixed;bottom:0;left:0;right:0;background:#0d2931f5;backdrop-filter:blur(15px);border-top:1px solid var(--accent);padding:12px 15px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -12px 35px #0006}
+.playerinner{max-width:980px;margin:auto}.playing{display:flex;justify-content:space-between;gap:10px}.playing strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.progress{width:100%;accent-color:var(--accent);margin-top:8px}.controls{justify-content:center;margin-top:8px}.controls button{min-width:48px}
+.modal{display:none;position:fixed;inset:0;background:#000b;z-index:5;align-items:center;justify-content:center;padding:16px}.modal.show{display:flex}.dialog{width:min(440px,100%);max-height:90vh;overflow:auto;background:#12343d;border:1px solid #ffffff2a;border-radius:20px;padding:22px;box-shadow:0 20px 70px #0009}.dialog h2{margin:0 0 14px}.field{display:block;margin:12px 0;color:var(--muted)}.field input,.field select{display:block;width:100%;margin-top:6px;padding:12px;border-radius:10px;border:1px solid #ffffff30;background:#071e25;color:white}.hint{font-size:12px;color:var(--muted);line-height:1.45}.message{margin-top:10px;font-size:13px;color:#b9f4ed;min-height:18px}.hidden{display:none!important}.footer{font-size:12px;color:var(--muted);margin-top:18px}
+@media(min-width:700px){.shell{padding-top:30px}.hero{padding:25px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<div class="shell">
+<header><div class="brand">𝕷𝖆𝖓𝖉𝖘𝖊𝖗</div><div class="top"><span id="who" class="user">Nicht angemeldet</span><button id="accountBtn" class="secondary">Anmelden</button></div></header>
+<section class="hero">
+<h1 id="greeting">Landser Musik</h1>
+<div class="muted">Deine Musik. Dein Bereich. Gemeinsam teilen.</div>
+<div class="actions">
+<label class="secondary" style="display:inline-flex;align-items:center;padding:11px 14px;border-radius:12px;font-weight:750;cursor:pointer">＋ Musik hinzufügen<input id="fileInput" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac" multiple hidden></label>
+<select id="uploadScope" aria-label="Speicherort" style="border:1px solid var(--line);border-radius:12px;padding:10px;background:#173942;color:white"><option value="private">In meine Musik</option><option value="shared">Mit allen teilen</option></select>
+<button id="refresh" class="secondary">↻ Aktualisieren</button>
+<button id="logout" class="secondary hidden">Abmelden</button>
+</div><div id="message" class="message">Bitte anmelden, um deine Musik zu laden.</div>
+</section>
+<nav class="tabs"><button class="tab active" data-scope="private">Meine Musik</button><button class="tab" data-scope="shared">Gemeinsame Musik</button></nav>
+<input id="search" type="search" placeholder="Songs suchen …">
+<section class="panel"><div id="songs"><div class="empty">Melde dich an, um deine Musikbibliothek zu öffnen.</div></div></section>
+<p class="footer">Private Songs sind nur für dein Konto sichtbar. Songs im gemeinsamen Bereich können von angemeldeten Nutzern gehört werden.</p>
+</div>
+<div class="player"><div class="playerinner"><div class="playing"><strong id="now">Kein Song ausgewählt</strong><span id="time">0:00</span></div><input id="seek" class="progress" type="range" min="0" max="1000" value="0"><div class="controls"><button id="prev" class="secondary">⏮</button><button id="play">▶</button><button id="next" class="secondary">⏭</button></div></div></div>
+<div id="authModal" class="modal show"><div class="dialog"><h2 id="authTitle">Willkommen bei Landser Musik</h2><p class="hint">Melde dich mit deinem Benutzernamen und Passwort an oder erstelle ein Konto.</p>
+<label class="field">Benutzername<input id="username" autocomplete="username" maxlength="30" placeholder="Dein Benutzername"></label>
+<label class="field">Passwort<input id="password" type="password" autocomplete="current-password" placeholder="Dein Passwort"></label>
+<div class="actions"><button id="signIn">Anmelden</button><button id="signUp" class="secondary">Konto erstellen</button></div>
+<p class="hint">Hinweis: Für diese Benutzername-Anmeldung muss bei Supabase die E-Mail-Bestätigung ausgeschaltet sein. Es wird keine E-Mail-Adresse im Player angezeigt oder abgefragt.</p><div id="authMessage" class="message"></div>
+</div></div>
+<audio id="audio"></audio>
+<script>
+(() => {
+'use strict';
+const SUPABASE_URL = 'https://jnrqdioiepqkwyyegfsy.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_nSkNMxhYQsnQ68cDXt3X-g_2Xh1PwkY';
+const BUCKET = 'landser-music';
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+let client = null, user = null, currentScope = 'private', tracks = [], currentIndex = -1, currentUrl = null;
+const safeUser = name => name.trim().toLowerCase().replace(/[^a-z0-9._-]/g,'');
+const emailFor = name => safeUser(name) + '@users.landser.invalid';
+const say = (msg, auth=false) => { $(auth?'authMessage':'message').textContent = msg; };
+const escName = name => name.replace(/[^\w.\- ()äöüÄÖÜß]/g,'_').slice(0,100) || 'song';
+function ready(){ if(!window.supabase){say('Supabase konnte nicht geladen werden. Bitte Internetverbindung prüfen.');return false;} if(!client)client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);return true; }
+async function account(){
+ if(!ready())return;
+ const {data:{session},error}=await client.auth.getSession();
+ if(error){say('Anmeldung konnte nicht geprüft werden: '+error.message);return;}
+ user=session?.user||null;
+ $('authModal').classList.toggle('show',!user);
+ $('logout').classList.toggle('hidden',!user);
+ $('accountBtn').classList.toggle('hidden',!!user);
+ $('who').textContent=user?(user.user_metadata?.username||'Angemeldet'):'Nicht angemeldet';
+ $('greeting').textContent=user?'Willkommen bei Landser Musik':'Landser Musik';
+ if(user) await loadTracks(); else {$('songs').innerHTML='<div class="empty">Bitte anmelden, um deine Musik zu laden.</div>';tracks=[];}
+}
+async function auth(mode){
+ if(!ready())return;
+ const name=$('username').value.trim(), pass=$('password').value;
+ if(!/^[A-Za-z0-9._-]{3,30}$/.test(name)){say('Benutzername: 3–30 Zeichen, nur Buchstaben, Zahlen, Punkt, _ oder -.',true);return;}
+ if(pass.length<8){say('Das Passwort muss mindestens 8 Zeichen haben.',true);return;}
+ say('Einen Moment …',true);
+ try{
+  let result;
+  if(mode==='signup') result=await client.auth.signUp({email:emailFor(name),password:pass,options:{data:{username:name}}});
+  else result=await client.auth.signInWithPassword({email:emailFor(name),password:pass});
+  if(result.error)throw result.error;
+  if(mode==='signup'&&!result.data.session){say('Konto angelegt, aber Supabase verlangt noch eine E-Mail-Bestätigung. Bitte in Supabase unter Authentication → Providers → Email die Bestätigung ausschalten und danach erneut anmelden.',true);return;}
+  say('Erfolgreich!',true);await account();
+ }catch(e){say(e.message||'Anmeldung fehlgeschlagen.',true);}
+}
+async function loadTracks(){
+ if(!user)return;
+ say('Musik wird geladen …');
+ const {data,error}=await client.from('tracks').select('*').eq('scope',currentScope).order('created_at',{ascending:false});
+ if(error){say('Fehler beim Laden: '+error.message);return;}
+ tracks=data||[];render();
+ say(tracks.length+' Titel geladen.');
+}
+function render(){
+ const box=$('songs');box.replaceChildren();
+ const q=$('search').value.toLowerCase();
+ const shown=tracks.filter(t=>(t.title||t.file_name||'').toLowerCase().includes(q));
+ if(!shown.length){const p=document.createElement('div');p.className='empty';p.textContent=currentScope==='private'?'Deine private Musik ist noch leer.':'Im gemeinsamen Bereich sind noch keine Songs.';box.append(p);return;}
+ shown.forEach((t,i)=>{
+  const row=document.createElement('div');row.className='song';
+  const cover=document.createElement('div');cover.className='cover';cover.textContent='♫';
+  const info=document.createElement('div');info.className='songname';info.textContent=t.title||t.file_name;
+  const small=document.createElement('small');small.textContent=currentScope==='shared'?'Gemeinsam geteilt':'Privat';info.append(small);
+  const play=document.createElement('button');play.textContent='▶';play.title='Abspielen';play.onclick=()=>playTrack(t);
+  row.append(cover,info,play);
+  if(t.owner_id===user.id){const del=document.createElement('button');del.className='danger';del.textContent='✕';del.title='Song löschen';del.onclick=()=>deleteTrack(t);row.append(del);}
+  box.append(row);
+ });
+}
+async function playTrack(t){
+ say('Song wird geöffnet …');
+ const {data,error}=await client.storage.from(BUCKET).createSignedUrl(t.storage_path,3600);
+ if(error){say('Song konnte nicht geöffnet werden: '+error.message);return;}
+ if(currentUrl)URL.revokeObjectURL(currentUrl);
+ currentUrl=data.signedUrl;audio.src=currentUrl;$('now').textContent=t.title||t.file_name;
+ try{await audio.play();say('Spielt: '+(t.title||t.file_name));}catch(e){say('Zum Abspielen bitte ▶ drücken.');}
+}
+async function upload(files){
+ if(!user){say('Bitte zuerst anmelden.');return;}
+ const scope=$('uploadScope').value;
+ for(const file of files){
+  if(!file.type.startsWith('audio/')&&!/\.(mp3|wav|m4a|ogg|aac)$/i.test(file.name)){say('Übersprungen: '+file.name+' ist keine Audiodatei.');continue;}
+  const path=scope==='private'?`private/${user.id}/${crypto.randomUUID()}-${escName(file.name)}`:`shared/${crypto.randomUUID()}-${escName(file.name)}`;
+  say('Lade hoch: '+file.name);
+  const {error:upErr}=await client.storage.from(BUCKET).upload(path,file,{contentType:file.type||'audio/mpeg',upsert:false});
+  if(upErr){say('Upload fehlgeschlagen: '+upErr.message);continue;}
+  const {error:dbErr}=await client.from('tracks').insert({owner_id:user.id,scope,file_name:file.name,storage_path:path,title:file.name.replace(/\.[^.]+$/,''),mime_type:file.type||null,file_size:file.size});
+  if(dbErr){await client.storage.from(BUCKET).remove([path]);say('Dateieintrag fehlgeschlagen: '+dbErr.message);continue;}
+  say('Hochgeladen: '+file.name);
+ }
+ $('fileInput').value='';if(scope===currentScope)await loadTracks();
+}
+async function deleteTrack(t){
+ if(!confirm('Diesen Song wirklich löschen?'))return;
+ const {error:dbErr}=await client.from('tracks').delete().eq('id',t.id);
+ if(dbErr){say('Löschen fehlgeschlagen: '+dbErr.message);return;}
+ const {error:stErr}=await client.storage.from(BUCKET).remove([t.storage_path]);
+ if(stErr)say('Eintrag gelöscht, Datei konnte aber nicht entfernt werden: '+stErr.message);
+ await loadTracks();
+}
+$('signIn').onclick=()=>auth('signin');$('signUp').onclick=()=>auth('signup');
+$('accountBtn').onclick=()=>{$('authModal').classList.add('show');};
+$('logout').onclick=async()=>{if(client)await client.auth.signOut();user=null;await account();say('Du bist abgemeldet.');};
+$('fileInput').onchange=e=>{if(e.target.files?.length)upload([...e.target.files]);};
+$('refresh').onclick=loadTracks;$('search').oninput=render;
+document.querySelectorAll('[data-scope]').forEach(b=>b.onclick=()=>{currentScope=b.dataset.scope;document.querySelectorAll('[data-scope]').forEach(x=>x.classList.toggle('active',x===b));loadTracks();});
+$('play').onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play();else audio.pause();};
+$('prev').onclick=()=>{say('Wähle einen Song aus der Liste.');};
+$('next').onclick=()=>{say('Wähle einen Song aus der Liste.');};
+audio.onplay=()=>$('play').textContent='⏸';audio.onpause=()=>$('play').textContent='▶';
+const fmt=n=>Number.isFinite(n)?Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0'):'0:00';
+audio.ontimeupdate=()=>{if(audio.duration){$('seek').value=audio.currentTime/audio.duration*1000;$('time').textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration);}};
+$('seek').oninput=e=>{if(audio.duration)audio.currentTime=e.target.value/1000*audio.duration;};
+if(ready()){client.auth.onAuthStateChange(()=>{account();});account();}
+})();
+</script>
+</body>
+</html>
