@@ -27,3 +27,206 @@ $('backup').onclick=async()=>{if(!db){alert('Speicher nicht bereit');return}try{
 $('restore').onchange=async e=>{const file=e.target.files[0];if(!file||!db)return;if(!confirm('Sicherung laden und Songs hinzufügen?'))return;try{const data=JSON.parse(await file.text());if(data.version!==1||!Array.isArray(data.songs))throw Error('Ungültige Sicherung');for(const t of data.songs){if(!t.id||!t.data||tracks.some(x=>x.id===t.id))continue;const blob=base64ToBlob(t.data,t.type);const item={id:t.id,name:String(t.name||'Song'),cover:t.cover||null,file:blob};await put(item);tracks.push(item)}lists={...lists,...(data.lists||{})};favorites=[...new Set([...favorites,...(data.favorites||[])])];profile={...profile,...(data.profile||{})};shuffle=!!data.shuffle;repeat=!!data.repeat;set('lists',lists);set('favorites',favorites);set('profile',profile);set('shuffle',shuffle);set('repeat',repeat);theme();selected='all';renderTabs();renderSongs();$('message').textContent='Sicherung geladen'}catch(err){$('message').textContent='Sicherung konnte nicht geladen werden'}e.target.value=''};
 $('files').onchange=async e=>{let count=0;for(const file of e.target.files){if(!file.type.startsWith('audio/')&&!/\.(mp3|wav|m4a|ogg|aac)$/i.test(file.name))continue;const t={id:uid(),name:file.name.replace(/\.[^.]+$/,''),file,cover:await coverFromMp3(file)};try{await put(t);tracks.push(t);count++}catch{$('message').textContent='Speicher voll oder nicht verfügbar';break}}selected='all';$('search').value='';renderTabs();renderSongs();$('message').textContent=count+' Songs gespeichert';e.target.value=''};$('newList').onclick=()=>{const name=prompt('Name deiner Playlist:');if(!name?.trim())return;const id=uid();lists[id]={name:name.trim(),songs:[]};set('lists',lists);selected=id;renderTabs();renderSongs()};$('search').oninput=renderSongs;$('play').onclick=()=>{if(!current){const a=visible();if(a.length)start(a[0]);return}audio.paused?audio.play():audio.pause()};$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('shuffle').onclick=()=>{shuffle=!shuffle;set('shuffle',shuffle);$('shuffle').style.opacity=shuffle?'1':'.5'};$('repeat').onclick=()=>{repeat=!repeat;set('repeat',repeat);$('repeat').style.opacity=repeat?'1':'.5'};audio.onended=()=>{if(repeat){audio.currentTime=0;audio.play()}else step(1)};audio.onplay=()=>{$('play').textContent='⏸'};audio.onpause=()=>{$('play').textContent='▶'};audio.ontimeupdate=()=>{if(audio.duration>0&&Number.isFinite(audio.duration))$('seek').value=audio.currentTime/audio.duration*1000;$('time').textContent=fmt(audio.currentTime)+' / '+fmt(audio.duration);if(current&&Math.floor(audio.currentTime)%5===0)set('last',{id:current.id,time:audio.currentTime})};$('seek').oninput=e=>{if(Number.isFinite(audio.duration))audio.currentTime=e.target.value/1000*audio.duration};$('settings').onclick=()=>$('modal').classList.add('show');$('close').onclick=()=>{$('modal').classList.remove('show');profile.name=$('profileName').value.trim()||'Meine Musik';set('profile',profile);theme()};$('modal').onclick=e=>{if(e.target===$('modal'))$('close').click()};$('profileImage').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>2e6){alert('Bitte ein Bild unter 2 MB auswählen.');return}const reader=new FileReader();reader.onload=()=>{profile.image=reader.result;try{set('profile',profile);theme()}catch{alert('Bild zu groß für den Speicher.')}};reader.readAsDataURL(f)};for(const k of ['accent','bg','panel'])$(k).oninput=e=>{profile[k]=e.target.value;set('profile',profile);theme()};const pre=$('presets');for(const [name,accent,bg,panel]of presets){const b=document.createElement('button');b.className='swatch';b.style.background=accent;b.title=name;b.setAttribute('aria-label',name);b.onclick=()=>{Object.assign(profile,{accent,bg,panel});set('profile',profile);theme()};pre.append(b)}theme();$('shuffle').style.opacity=shuffle?'1':'.5';$('repeat').style.opacity=repeat?'1':'.5';renderTabs();openDB().then(async d=>{db=d;tracks=await all();renderSongs();const t=tracks.find(x=>x.id===last?.id);if(t)start(t,last.time||0,false)}).catch(()=>{$('message').textContent='Lokaler Speicher ist hier nicht verfügbar. Versuche einen anderen Browser.'})})();
 </script></body></html>
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landser Musik</title>
+<style>
+:root{--accent:#25dcd5;--bg:#061a20;--panel:#10323a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#edffff;font:15px Arial,sans-serif}
+main{max-width:850px;margin:auto;padding:18px 14px 150px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{color:var(--accent);font-family:Georgia;font-size:30px}
+section{background:var(--panel);padding:18px;border-radius:18px;margin:15px 0}
+input{padding:12px;border-radius:10px;border:1px solid #456;background:#061a20;color:white;margin:5px 0;width:100%}
+button{background:var(--accent);color:#041d22;border:0;border-radius:10px;padding:11px 14px;margin:4px;font-weight:bold}
+.song{padding:12px;border-bottom:1px solid #456;display:flex;gap:8px;align-items:center}
+.song span{flex:1;overflow-wrap:anywhere}
+#player{position:fixed;bottom:0;left:0;right:0;background:var(--panel);padding:12px;text-align:center}
+audio{width:100%;max-width:700px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>𝕷𝖆𝖓𝖉𝖘𝖊𝖗</h1>
+<button id="logout" class="hidden">Abmelden</button>
+</header>
+
+<section id="login">
+<h2>Willkommen bei Landser Musik</h2>
+<input id="username" placeholder="Benutzername">
+<input id="password" type="password" placeholder="Passwort">
+<button id="register">Konto erstellen</button>
+<button id="signin">Anmelden</button>
+<p id="message"></p>
+</section>
+
+<div id="app" class="hidden">
+<section>
+<h2 id="welcome">Meine Musik</h2>
+<p>Deine private und gemeinsame Musikbibliothek.</p>
+<button id="private">Meine Musik</button>
+<button id="shared">Gemeinsame Musik</button>
+<br>
+<input id="upload" type="file" accept="audio/*">
+<button id="add">Musik hochladen</button>
+<p id="status"></p>
+</section>
+<section>
+<h2 id="listtitle">Meine Musik</h2>
+<div id="songs"></div>
+</section>
+</div>
+</main>
+
+<div id="player" class="hidden">
+<div id="playing">Kein Song ausgewählt</div>
+<audio id="audio" controls></audio>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://jnrqdioiepqkwyyegfsy.supabase.co";
+const SUPABASE_KEY="sb_publishable_nSkNMxhYQsnQ68cDXt3X-g_2Xh1PwkY";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let mode="private";
+let currentUser=null;
+
+const $=id=>document.getElementById(id);
+function say(t){$("message").textContent=t}
+function status(t){$("status").textContent=t}
+
+function emailName(){
+ return $("username").value.trim().toLowerCase()+"@users.landser.invalid";
+}
+
+async function register(){
+ const name=$("username").value.trim();
+ const pass=$("password").value;
+ if(!name||!pass){say("Bitte Benutzername und Passwort eingeben.");return}
+ if(pass.length<6){say("Das Passwort muss mindestens 6 Zeichen haben.");return}
+ const {error}=await db.auth.signUp({email:emailName(),password:pass});
+ if(error){say(error.message);return}
+ say("Konto erstellt. Du kannst dich jetzt anmelden.");
+}
+
+async function signin(){
+ const name=$("username").value.trim();
+ const pass=$("password").value;
+ if(!name||!pass){say("Bitte Benutzername und Passwort eingeben.");return}
+ const {data,error}=await db.auth.signInWithPassword({email:emailName(),password:pass});
+ if(error){say(error.message);return}
+ currentUser=data.user;
+ showApp();
+}
+
+async function logout(){
+ await db.auth.signOut();
+ currentUser=null;
+ $("app").classList.add("hidden");
+ $("login").classList.remove("hidden");
+ $("logout").classList.add("hidden");
+ $("player").classList.add("hidden");
+}
+
+function showApp(){
+ $("login").classList.add("hidden");
+ $("app").classList.remove("hidden");
+ $("logout").classList.remove("hidden");
+ $("welcome").textContent="Willkommen bei Landser Musik";
+ loadSongs();
+}
+
+async function loadSongs(){
+ $("songs").textContent="Lade Songs ...";
+ $("listtitle").textContent=mode==="private"?"Meine Musik":"Gemeinsame Musik";
+ let query=db.from("tracks").select("*").eq("scope",mode).order("created_at",{ascending:false});
+ if(mode==="private")query=query.eq("owner_id",currentUser.id);
+ const {data,error}=await query;
+ if(error){$("songs").textContent="Fehler: "+error.message;return}
+ $("songs").replaceChildren();
+ if(!data.length){$("songs").textContent="Noch keine Songs vorhanden.";return}
+ for(const track of data){
+  const row=document.createElement("div");
+  row.className="song";
+  const name=document.createElement("span");
+  name.textContent=track.title;
+  const play=document.createElement("button");
+  play.textContent="▶";
+  play.onclick=()=>playTrack(track);
+  row.append(name,play);
+  if(mode==="private"||currentUser){
+   const del=document.createElement("button");
+   del.textContent="Löschen";
+   del.onclick=()=>deleteTrack(track);
+   row.append(del);
+  }
+  $("songs").append(row);
+ }
+}
+
+async function playTrack(track){
+ const {data,error}=await db.storage.from("landser-music").createSignedUrl(track.storage_path,3600);
+ if(error){status(error.message);return}
+ $("audio").src=data.signedUrl;
+ $("playing").textContent=track.title;
+ $("player").classList.remove("hidden");
+ $("audio").play();
+}
+
+async function uploadTrack(){
+ const file=$("upload").files[0];
+ if(!file){status("Bitte zuerst eine Musikdatei auswählen.");return}
+ if(file.size>50*1024*1024){status("Die Datei ist größer als 50 MB.");return}
+ status("Lade hoch ...");
+ const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+ const path=mode+"/"+currentUser.id+"/"+Date.now()+"_"+safeName;
+ const {error:uploadError}=await db.storage.from("landser-music").upload(path,file);
+ if(uploadError){status(uploadError.message);return}
+ const {error:insertError}=await db.from("tracks").insert({
+  owner_id:currentUser.id,
+  scope:mode,
+  file_name:file.name,
+  storage_path:path,
+  title:file.name.replace(/\.[^.]+$/,""),
+  mime_type:file.type,
+  file_size:file.size
+ });
+ if(insertError){
+  await db.storage.from("landser-music").remove([path]);
+  status(insertError.message);return;
+ }
+ $("upload").value="";
+ status("Song erfolgreich hochgeladen.");
+ loadSongs();
+}
+
+async function deleteTrack(track){
+ if(!confirm("Diesen Song wirklich löschen?"))return;
+ const {error}=await db.from("tracks").delete().eq("id",track.id);
+ if(error){status(error.message);return}
+ await db.storage.from("landser-music").remove([track.storage_path]);
+ status("Song gelöscht.");
+ loadSongs();
+}
+
+$("register").onclick=register;
+$("signin").onclick=signin;
+$("logout").onclick=logout;
+$("add").onclick=uploadTrack;
+$("private").onclick=()=>{mode="private";loadSongs()};
+$("shared").onclick=()=>{mode="shared";loadSongs()};
+
+db.auth.getSession().then(({data})=>{
+ if(data.session){currentUser=data.session.user;showApp()}
+});
+</script>
+</body>
+</html>
