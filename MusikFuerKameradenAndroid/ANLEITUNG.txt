@@ -1,0 +1,19 @@
+MUSIK FÜR KAMERADEN – ANDROID-APP-PROJEKT
+
+Dieses Projekt erstellt eine kostenlose Android-APK, die deine bestehende Website öffnet.
+Die Anmeldung und Musikbibliothek bleiben auf deinem bestehenden Supabase-Projekt.
+Es wird kein neues Konto und kein neuer Musik-Speicher angelegt.
+
+APK bauen:
+1. Lade den Inhalt dieses ZIP-Projekts in dein GitHub-Repository hoch (Ordner und Dateien beibehalten).
+2. Öffne im Repository den Bereich „Actions“.
+3. Wähle „Android APK bauen“ und tippe auf „Run workflow“ (oder warte nach einem Push).
+4. Öffne den abgeschlossenen Workflow-Lauf.
+5. Lade unter „Artifacts“ die Datei „musik-fuer-kameraden-apk“ herunter.
+6. Entpacke die ZIP-Datei. Darin liegt app-debug.apk.
+
+Hinweise:
+- Die APK ist kostenlos und nicht im Play Store veröffentlicht.
+- Android kann beim Installieren einer APK aus dem Browser eine Sicherheitsabfrage anzeigen. Diese Systemabfrage lässt sich nicht abschalten.
+- Die App benötigt Internet, weil Musik, Anmeldung und Datenbank weiter über deine bestehende Website/Supabase laufen.
+- Das ist eine Debug-APK für private Installation und Tests, noch keine signierte Play-Store-Version.
