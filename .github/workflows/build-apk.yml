@@ -1,4 +1,5 @@
 
+
 name: Android APK bauen
 
 on:
@@ -6,9 +7,11 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'Musik-fuer-Kameraden.apk'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -38,3 +41,12 @@ jobs:
         with:
           name: Musik-fuer-Kameraden-APK
           path: MusikFuerKameradenAndroid/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: APK auf Webseite veröffentlichen
+        run: |
+          cp MusikFuerKameradenAndroid/app/build/outputs/apk/debug/app-debug.apk Musik-fuer-Kameraden.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Musik-fuer-Kameraden.apk
+          git commit -m "Neue Android APK veröffentlichen" || exit 0
+          git push
